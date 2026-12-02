@@ -145,3 +145,21 @@ export const avatarOptions = [
   "🐼",
   "🦉",
 ];
+
+/** Offer fixed-date doors, never a shifted schedule or extra required workouts. */
+export function startOptions(
+  c: Challenge,
+  completions: Completion[],
+  today: string,
+) {
+  const unfinished = (day: number) =>
+    !completions.some((x) => x.challenge_id === c.id && x.day === day);
+  if (today > "2026-12-25") return { todayDay: null, catchUpDay: null };
+  const days = c.workouts.map((_, i) => c.start + i);
+  return {
+    todayDay:
+      days.find((day) => dateFor(day) === today && unfinished(day)) ?? null,
+    catchUpDay:
+      days.find((day) => dateFor(day) < today && unfinished(day)) ?? null,
+  };
+}

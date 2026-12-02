@@ -19,6 +19,8 @@ import {
   Snowflake,
   PartyPopper,
   LoaderCircle,
+  Share2,
+  ShieldCheck,
 } from "lucide-react";
 import {
   avatarOptions,
@@ -26,6 +28,7 @@ import {
   challenges,
   dateFor,
   progress,
+  startOptions,
   torontoDate,
   workout,
   type Challenge,
@@ -33,6 +36,14 @@ import {
   type Completion,
   type State,
 } from "./challenges";
+import PrivacyNotice, { privacySummary } from "./PrivacyNotice";
+import ShareMilestone from "./ShareMilestone";
+import {
+  earnedMilestones,
+  MILESTONES,
+  newlyEarnedMilestone,
+  type Milestone,
+} from "./milestones";
 async function api<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(
     `/api/${path}`,
@@ -125,7 +136,12 @@ export default function App() {
     [communityLoading, setCommunityLoading] = useState(false),
     [communityError, setCommunityError] = useState(""),
     [settings, setSettings] = useState(false),
-    [toast, setToast] = useState("");
+    [toast, setToast] = useState(""),
+    [privacyOpen, setPrivacyOpen] = useState(false),
+    [shareCard, setShareCard] = useState<{
+      challenge: Challenge;
+      milestone: Milestone;
+    } | null>(null);
   const today = state?.today || torontoDate(),
     ended = today > "2026-12-25",
     christmas = today === "2026-12-25";
@@ -184,7 +200,14 @@ export default function App() {
     christmas,
   ]);
   useEffect(() => {
-    const open = authOpen || !!recovery || selectOpen || settings || !!door;
+    const open =
+      authOpen ||
+      !!recovery ||
+      selectOpen ||
+      settings ||
+      !!door ||
+      privacyOpen ||
+      !!shareCard;
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const modal = document.querySelector<HTMLElement>('[role="dialog"]');
@@ -195,11 +218,13 @@ export default function App() {
         setAuthOpen(false);
         setSettings(false);
         setDoor(null);
+        setPrivacyOpen(false);
+        setShareCard(null);
       }
       if (e.key === "Tab" && modal) {
         const items = Array.from(
           modal.querySelectorAll<HTMLElement>(
-            "button:not(:disabled),input,a[href]",
+            "button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]",
           ),
         );
         const first = items[0],
@@ -221,7 +246,7 @@ export default function App() {
       document.body.style.overflow = overflow;
       previous?.focus();
     };
-  }, [authOpen, recovery, selectOpen, settings, door]);
+  }, [authOpen, recovery, selectOpen, settings, door, privacyOpen, shareCard]);
   async function authenticate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
@@ -279,6 +304,14 @@ export default function App() {
       });
       setState(s);
       setDoor(null);
+      if (!existing) {
+        const milestone = newlyEarnedMilestone(
+          door.c,
+          state.completions,
+          s.completions,
+        );
+        if (milestone) setShareCard({ challenge: door.c, milestone });
+      }
       setToast(
         existing
           ? "Completion undone. Your calendar is up to date."
@@ -295,6 +328,7 @@ export default function App() {
     }
   }
   const c = challenges.find((c) => c.id === active)!;
+  const suggestedStart = startOptions(c, state?.completions || [], today);
   const missed = state
     ? enrolled.reduce(
         (n, c) =>
@@ -544,6 +578,14 @@ export default function App() {
                   <strong>Just you, showing up for you.</strong>
                 </p>
               </div>
+              {!ended && (
+                <p className="timezone-note">
+                  Joining after Day 1? You’re still welcome. Start with today’s
+                  workout or catch up on an earlier door—no doubles required.
+                  All doors follow Toronto time, even if it’s already tomorrow
+                  where you are.
+                </p>
+              )}
             </div>
             <div className="hero-visual">
               <img
@@ -676,6 +718,44 @@ export default function App() {
                   </div>
                 </section>
               )}
+              {!ended && suggestedStart.catchUpDay !== null && (
+                <section
+                  className="late-start"
+                  aria-labelledby="late-start-title"
+                >
+                  <Gift size={26} />
+                  <div>
+                    <p className="eyebrow">
+                      THE SLEIGH HASN’T LEFT WITHOUT YOU
+                    </p>
+                    <h2 id="late-start-title">
+                      A late start is still a start.
+                    </h2>
+                    <p>
+                      {c.name}: open today’s door or pick up an earlier one when
+                      you’re ready. No need to squeeze two workouts into one
+                      day. Past doors stay open until December 25, Toronto time.
+                    </p>
+                    <div className="late-start-actions">
+                      {suggestedStart.todayDay !== null && (
+                        <button
+                          className="button gold small"
+                          onClick={() => openDoor(c, suggestedStart.todayDay!)}
+                        >
+                          Start with today’s workout
+                        </button>
+                      )}
+                      <button
+                        className="button outline small"
+                        onClick={() => openDoor(c, suggestedStart.catchUpDay!)}
+                      >
+                        Open Day {suggestedStart.catchUpDay - c.start + 1} · Dec{" "}
+                        {suggestedStart.catchUpDay}
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              )}
               <section className="stats-grid" aria-label="Your progress">
                 <article className="stat-card overall">
                   <div
@@ -732,6 +812,61 @@ export default function App() {
                     </small>
                   </div>
                 </article>
+              </section>
+              <section
+                className="milestones-panel"
+                aria-labelledby="milestones-title"
+              >
+                <div className="section-heading">
+                  <div>
+                    <p className="eyebrow">LITTLE WINS, BIG CHRISTMAS SPIRIT</p>
+                    <h2 id="milestones-title">Your shareable milestones</h2>
+                    <p>
+                      A festive card for every quarter of each challenge. Yours
+                      to share, if you fancy it.
+                    </p>
+                  </div>
+                  <Share2 size={27} />
+                </div>
+                <div className="milestone-challenges">
+                  {enrolled.map((ch) => {
+                    const earned = earnedMilestones(ch, state.completions);
+                    return (
+                      <article key={ch.id}>
+                        <h3>
+                          <Icon id={ch.id} size={18} />
+                          {ch.name}
+                        </h3>
+                        <div className="milestone-badges">
+                          {MILESTONES.map((mark) => (
+                            <button
+                              key={mark}
+                              disabled={!earned.includes(mark)}
+                              onClick={() =>
+                                setShareCard({ challenge: ch, milestone: mark })
+                              }
+                              aria-label={`${ch.name}: ${mark}% milestone ${earned.includes(mark) ? "earned, create share image" : "locked"}`}
+                            >
+                              <span>
+                                {earned.includes(mark) ? (
+                                  <Gift size={20} />
+                                ) : (
+                                  <Lock size={17} />
+                                )}
+                              </span>
+                              <strong>{mark}%</strong>
+                              <small>
+                                {earned.includes(mark)
+                                  ? "Create image"
+                                  : "Keep moving"}
+                              </small>
+                            </button>
+                          ))}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
               </section>
               <div className="dashboard-columns">
                 <div className="calendar-panel">
@@ -993,10 +1128,22 @@ export default function App() {
           @theprojectgobi
         </a>
         <span className="footer-privacy">
-          Nicknames, avatars and progress are visible to participants.
-          Passphrases and recovery codes stay private.
+          <ShieldCheck size={16} />
+          <span>{privacySummary}</span>
+          <button className="text-button" onClick={() => setPrivacyOpen(true)}>
+            What we store
+          </button>
         </span>
       </footer>
+      {privacyOpen && <PrivacyNotice onClose={() => setPrivacyOpen(false)} />}
+      {shareCard && state && (
+        <ShareMilestone
+          state={state}
+          challenge={shareCard.challenge}
+          initialMilestone={shareCard.milestone}
+          onClose={() => setShareCard(null)}
+        />
+      )}
       {toast && (
         <div className="toast" role="status">
           <CheckCircle2 size={20} />
@@ -1100,8 +1247,9 @@ export default function App() {
                     ))}
                   </div>
                   <p className="fine-print">
-                    Your nickname, avatar and progress appear on the community
-                    board. Keep personal details out of your nickname.
+                    {privacySummary} Your nickname, avatar and progress appear
+                    on the community board. Keep personal details out of your
+                    nickname.
                   </p>
                 </>
               )}

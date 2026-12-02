@@ -43,7 +43,10 @@ jobs:
           import fs from 'node:fs';
           if (!/^[a-f0-9-]{36}$/.test(process.env.DATABASE_ID || '')) throw new Error('Set CLOUDFLARE_DATABASE_ID in repository variables');
           const p='wrangler.jsonc';
-          fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace('00000000-0000-0000-0000-000000000000',process.env.DATABASE_ID));
+          const source=fs.readFileSync(p,'utf8');
+          const pattern=/"database_id"\s*:\s*"[^"]*"/g;
+          if ([...source.matchAll(pattern)].length !== 1) throw new Error('Expected exactly one D1 database binding');
+          fs.writeFileSync(p,source.replace(pattern,`"database_id": "${process.env.DATABASE_ID}"`));
           JS
       - name: Apply production database migrations
         run: npx wrangler d1 migrations apply advent-db --remote

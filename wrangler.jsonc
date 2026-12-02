@@ -13,10 +13,18 @@
     {
       "binding": "DB",
       "database_name": "advent-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "d9c3f31d-0763-4f5b-9b45-ee850da8e9d2",
       "migrations_dir": "migrations",
+      "remote": true,
     },
   ],
-  "routes": [{"pattern": "advent.gobinath.com", "custom_domain": true}],
-  "observability": { "enabled": true },
+  "routes": [
+    {
+      "pattern": "advent.gobinath.com",
+      "custom_domain": true,
+    },
+  ],
+  "observability": {
+    "enabled": true,
+  },
 }

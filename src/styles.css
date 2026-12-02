@@ -1645,7 +1645,7 @@ footer > a {
   .header nav {
     gap: 18px;
   }
-  .header nav > button span {
+  .header nav > button:not(.profile-button) span {
     display: none;
   }
   .header nav > button:not(.profile-button) {
@@ -2225,5 +2225,312 @@ footer > a {
   }
   .person-title h3 small {
     font-size: 0.75rem;
+  }
+}
+
+/* Milestones and private, device-generated sharing. */
+.milestones-panel {
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #153025;
+  margin-bottom: 28px;
+}
+.milestones-panel .section-heading {
+  margin-bottom: 23px;
+}
+.milestones-panel h2 {
+  font-size: 1.8rem;
+}
+.milestones-panel .section-heading > svg {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.milestone-challenges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+  gap: 25px;
+}
+.milestone-challenges h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  margin-bottom: 14px;
+}
+.milestone-challenges h3 > svg {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.milestone-badges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.milestone-badges button {
+  border: 1px solid #edca8550;
+  border-radius: 8px;
+  background: #edca8509;
+  padding: 12px 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.milestone-badges button:hover:not(:disabled) {
+  background: #edca8520;
+}
+.milestone-badges button:disabled {
+  opacity: 0.55;
+  background: #ffffff03;
+  border-color: var(--line);
+}
+.milestone-badges button > span {
+  height: 23px;
+  color: var(--gold);
+}
+.milestone-badges strong {
+  font-size: 1rem;
+  color: var(--gold);
+}
+.milestone-badges small {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.share-modal {
+  max-width: 940px;
+}
+.share-modal > p {
+  padding-right: 20px;
+}
+.share-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 1fr);
+  gap: 30px;
+  align-items: start;
+  margin-top: 24px;
+}
+.share-preview {
+  border: 1px solid #edca8530;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #09271d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 280px;
+}
+.share-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.share-preview > div {
+  display: flex;
+  gap: 12px;
+  flex-direction: column;
+  align-items: center;
+  padding: 30px;
+  font-size: 0.875rem;
+  color: var(--gold);
+}
+.preview-story {
+  aspect-ratio: 9/16;
+}
+.preview-post {
+  aspect-ratio: 1;
+}
+.share-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.share-controls fieldset {
+  margin: 0;
+}
+.share-controls legend {
+  font-size: 0.875rem;
+  margin-bottom: 12px;
+}
+.share-choices {
+  display: flex;
+  gap: 8px;
+}
+.share-choices button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  min-height: 44px;
+  flex: 1;
+  font-size: 0.875rem;
+}
+.share-choices button.selected,
+.share-formats button.selected {
+  border-color: var(--gold);
+  background: #edca8518;
+  color: var(--gold);
+}
+.share-choices button:disabled {
+  opacity: 0.4;
+}
+.share-formats {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.share-formats button {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border: 1px solid var(--line);
+  padding: 14px;
+  border-radius: 7px;
+  text-align: left;
+}
+.share-formats strong {
+  font-size: 0.875rem;
+}
+.share-formats span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.share-controls .checkbox-label {
+  margin: 0;
+}
+.share-notice {
+  font-size: 0.875rem;
+  color: var(--gold);
+  line-height: 1.6;
+}
+.privacy-modal h3 {
+  font-size: 1rem;
+  margin: 25px 0 10px;
+}
+.privacy-modal > p {
+  font-size: 0.875rem !important;
+}
+.privacy-modal .button {
+  margin-top: 15px;
+}
+.footer-privacy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  line-height: 1.7;
+}
+.footer-privacy > svg {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.footer-privacy .text-button {
+  min-height: 32px;
+  font-size: 0.875rem;
+}
+@media (max-width: 650px) {
+  .milestones-panel {
+    padding: 22px 16px;
+  }
+  .milestones-panel .section-heading > svg {
+    display: none;
+  }
+  .milestone-challenges {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .share-modal {
+    max-width: 470px;
+  }
+  .share-layout {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .share-preview {
+    max-width: 250px;
+    width: 100%;
+    justify-self: center;
+  }
+  .share-controls {
+    gap: 18px;
+  }
+  .share-preview.preview-post {
+    max-width: 310px;
+  }
+  .footer-privacy {
+    justify-content: flex-start;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .footer-privacy > span {
+    flex: 1;
+    min-width: 200px;
+  }
+  .footer-privacy .text-button {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+}
+.timezone-note {
+  font-size: 0.875rem !important;
+  color: var(--muted) !important;
+  margin-top: 23px;
+  max-width: 510px;
+  line-height: 1.8 !important;
+}
+.late-start {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 25px;
+  border: 1px solid #edca8545;
+  background: #edca8508;
+  border-radius: 12px;
+  margin-bottom: 28px;
+}
+.late-start > svg {
+  color: var(--gold);
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+.late-start h2 {
+  font-size: 1.65rem;
+  margin: 7px 0 10px;
+}
+.late-start p:not(.eyebrow) {
+  font-size: 0.875rem;
+  color: var(--muted);
+  max-width: 800px;
+}
+.late-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+@media (max-width: 560px) {
+  .late-start {
+    padding: 21px 16px;
+    gap: 12px;
+  }
+  .late-start > svg {
+    width: 20px;
+  }
+  .late-start .eyebrow {
+    font-size: 0.75rem;
+  }
+  .late-start h2 {
+    font-size: 1.6rem;
+  }
+  .late-start-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .late-start-actions .button {
+    font-size: 0.875rem;
+  }
+  .timezone-note {
+    margin-top: 20px;
   }
 }

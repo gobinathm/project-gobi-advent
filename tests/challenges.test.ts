@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  startOptions,
   canComplete,
   challenges,
   dateFor,
@@ -44,4 +45,56 @@ test("HYROX includes the full Christmas Day finale", () => {
     /100 Air Squats.*50 Push-Ups.*100 Walking Lunges.*30 Burpee Broad Jumps.*100 Wall Balls.*100 Mountain Climbers/,
   );
   assert.equal(canComplete(c, 25, dateFor(25)), true);
+});
+
+test("late starts offer today and the first unfinished earlier door without shifting dates", () => {
+  const c = challenges[0];
+  assert.deepEqual(startOptions(c, [], "2026-12-02"), {
+    todayDay: 2,
+    catchUpDay: 1,
+  });
+  const one = {
+    challenge_id: "distance" as const,
+    day: 1,
+    completed_date: "2026-12-02",
+    actual_km: 2,
+  };
+  assert.deepEqual(startOptions(c, [one], "2026-12-02"), {
+    todayDay: 2,
+    catchUpDay: null,
+  });
+  assert.deepEqual(startOptions(c, [], "2026-12-01"), {
+    todayDay: 1,
+    catchUpDay: null,
+  });
+  assert.deepEqual(startOptions(c, [], "2026-12-26"), {
+    todayDay: null,
+    catchUpDay: null,
+  });
+});
+test("late-start suggestions respect the core start date and each challenge’s own completions", () => {
+  const c = challenges[2];
+  assert.deepEqual(startOptions(c, [], "2026-12-02"), {
+    todayDay: null,
+    catchUpDay: null,
+  });
+  assert.deepEqual(
+    startOptions(
+      c,
+      [
+        {
+          challenge_id: "distance",
+          day: 13,
+          completed_date: "2026-12-13",
+          actual_km: 9,
+        },
+      ],
+      "2026-12-14",
+    ),
+    { todayDay: 14, catchUpDay: 13 },
+  );
+  assert.deepEqual(startOptions(challenges[0], [], "2026-12-25"), {
+    todayDay: null,
+    catchUpDay: 1,
+  });
 });
