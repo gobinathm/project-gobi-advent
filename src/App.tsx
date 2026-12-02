@@ -28,6 +28,11 @@ import {
   challenges,
   dateFor,
   progress,
+  effortFor,
+  distanceTarget,
+  scaledWorkout,
+  adventDays,
+  type EffortPercent,
   startOptions,
   torontoDate,
   workout,
@@ -36,6 +41,9 @@ import {
   type Completion,
   type State,
 } from "./challenges";
+import EffortPicker from "./EffortPicker";
+import InviteShare from "./InviteShare";
+import ChallengePage from "./ChallengePage";
 import PrivacyNotice, { privacySummary } from "./PrivacyNotice";
 import ShareMilestone from "./ShareMilestone";
 import {
@@ -118,6 +126,22 @@ type CommunityPerson = {
   completions: Completion[];
 };
 export default function App() {
+  const invited = challenges.find(
+    (ch) =>
+      window.location.pathname === `/challenges/${ch.id}` ||
+      new URLSearchParams(window.location.search).get("challenge") === ch.id,
+  );
+  const [draftEfforts, setDraftEfforts] = useState<
+    Partial<Record<ChallengeId, EffortPercent>>
+  >({});
+  const [doorEffort, setDoorEffort] = useState<EffortPercent>(100);
+  const [inviteOpen, setInviteOpen] = useState(false),
+    [inviteChallenge, setInviteChallenge] = useState<Challenge | null>(null);
+  function openInvite(ch: Challenge | null = null) {
+    setInviteChallenge(ch);
+    setInviteOpen(true);
+  }
+
   const [state, setState] = useState<State | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -152,18 +176,52 @@ export default function App() {
   async function refresh() {
     const s = await api<State>("me");
     setState(s);
-    setSelected(s.enrollments);
-    if (!s.enrollments.length) setSelectOpen(true);
-    else if (!s.enrollments.includes(active)) setActive(s.enrollments[0]);
+    setSelected(
+      s.enrollments.length
+        ? invited && !s.enrollments.includes(invited.id)
+          ? [...s.enrollments, invited.id]
+          : s.enrollments
+        : invited
+          ? [invited.id]
+          : [],
+    );
+    if (
+      !s.enrollments.length ||
+      (invited && !s.enrollments.includes(invited.id))
+    )
+      setSelectOpen(true);
+    else if (!s.enrollments.includes(active))
+      setActive(
+        invited && s.enrollments.includes(invited.id)
+          ? invited.id
+          : s.enrollments[0],
+      );
     return s;
   }
   useEffect(() => {
     api<State>("me")
       .then((s) => {
         setState(s);
-        setSelected(s.enrollments);
-        if (!s.enrollments.length) setSelectOpen(true);
-        else setActive(s.enrollments[0]);
+        setSelected(
+          s.enrollments.length
+            ? invited && !s.enrollments.includes(invited.id)
+              ? [...s.enrollments, invited.id]
+              : s.enrollments
+            : invited
+              ? [invited.id]
+              : [],
+        );
+        if (
+          !s.enrollments.length ||
+          (invited && !s.enrollments.includes(invited.id))
+        )
+          setSelectOpen(true);
+        else
+          setActive(
+            invited && s.enrollments.includes(invited.id)
+              ? invited.id
+              : s.enrollments[0],
+          );
       })
       .catch((e) => {
         if (e.message !== "Please sign in to continue.") setError(e.message);
@@ -207,7 +265,8 @@ export default function App() {
       settings ||
       !!door ||
       privacyOpen ||
-      !!shareCard;
+      !!shareCard ||
+      inviteOpen;
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const modal = document.querySelector<HTMLElement>('[role="dialog"]');
@@ -218,6 +277,7 @@ export default function App() {
         setAuthOpen(false);
         setSettings(false);
         setDoor(null);
+        setInviteOpen(false);
         setPrivacyOpen(false);
         setShareCard(null);
       }
@@ -246,7 +306,16 @@ export default function App() {
       document.body.style.overflow = overflow;
       previous?.focus();
     };
-  }, [authOpen, recovery, selectOpen, settings, door, privacyOpen, shareCard]);
+  }, [
+    authOpen,
+    recovery,
+    selectOpen,
+    settings,
+    door,
+    privacyOpen,
+    shareCard,
+    inviteOpen,
+  ]);
   async function authenticate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
@@ -275,10 +344,15 @@ export default function App() {
     setBusy(true);
     setError("");
     try {
-      const s = await api<State>("enroll", { challenges: selected });
+      const s = await api<State>("enroll", {
+        challenges: selected,
+        efforts: draftEfforts,
+      });
       setState(s);
       setSelectOpen(false);
-      setActive(selected[0]);
+      setActive(
+        invited && selected.includes(invited.id) ? invited.id : selected[0],
+      );
       setToast("Your festive adventure is ready. One day at a time.");
     } catch (e) {
       setError((e as Error).message);
@@ -301,6 +375,7 @@ export default function App() {
         day: door.day,
         complete: !existing,
         actualKm: f.get("km"),
+        effort: doorEffort,
       });
       setState(s);
       setDoor(null);
@@ -350,6 +425,10 @@ export default function App() {
   }
   function openDoor(ch: Challenge, day: number) {
     setError("");
+    setDoorEffort(
+      state?.completions.find((x) => x.challenge_id === ch.id && x.day === day)
+        ?.effort_percent ?? effortFor(state, ch.id),
+    );
     setDoor({ c: ch, day });
   }
   function renderCommunity() {
@@ -516,6 +595,20 @@ export default function App() {
           <LoaderCircle className="spin" />
           <p>Lighting the Christmas lights…</p>
         </main>
+      ) : !state && invited ? (
+        <ChallengePage
+          challenge={invited}
+          effort={draftEfforts[invited.id] ?? 100}
+          onEffort={(value) =>
+            setDraftEfforts({ ...draftEfforts, [invited.id]: value })
+          }
+          onJoin={() => {
+            setSelected([invited.id]);
+            openAuth("signup");
+          }}
+          onInvite={() => openInvite(invited)}
+          ended={ended}
+        />
       ) : !state ? (
         <main>
           <section className="landing-hero">
@@ -554,6 +647,17 @@ export default function App() {
                   </>
                 )}
               </p>
+              {!ended && (
+                <div className="welcome-anytime">
+                  <strong>
+                    Everyone is welcome. Join anytime during the challenge.
+                  </strong>
+                  <p>
+                    You don’t have to start on December 1. Choose 25%, 50%, 75%
+                    or 100% of the workout. It’s a community, not a competition.
+                  </p>
+                </div>
+              )}
               <div className="hero-actions">
                 <button
                   className="button gold"
@@ -602,7 +706,7 @@ export default function App() {
               </div>
             </div>
           </section>
-          <section className="landing-challenges">
+          <section className="landing-challenges" id="challenges">
             <div className="section-heading">
               <div>
                 <p className="eyebrow">PICK YOUR KIND OF FUN</p>
@@ -625,15 +729,18 @@ export default function App() {
                     </p>
                     <h3>{ch.name}</h3>
                     <p>{ch.description}</p>
-                    <button
-                      className="text-button"
-                      onClick={() => {
-                        setActive(ch.id);
-                        openDoor(ch, ch.start);
-                      }}
-                    >
+                    <a className="text-button" href={`/challenges/${ch.id}`}>
                       Explore the challenge <ChevronRight size={17} />
-                    </button>
+                    </a>
+                    <div className="challenge-card-links">
+                      <button
+                        className="text-button"
+                        onClick={() => openInvite(ch)}
+                      >
+                        <Share2 size={15} />
+                        Share challenge
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}
@@ -807,7 +914,7 @@ export default function App() {
                     </strong>
                     <small>
                       {state.enrollments.includes("distance")
-                        ? "Your 100 km adventure"
+                        ? `Your ${effortFor(state, "distance")} km version · every version counts`
                         : "A little fresh air is always a gift"}
                     </small>
                   </div>
@@ -912,11 +1019,45 @@ export default function App() {
                         <span>
                           DEC {c.start}–{c.end}
                         </span>
+                        <button
+                          className="text-button"
+                          onClick={() => openInvite(c)}
+                        >
+                          <Share2 size={15} />
+                          Share challenge
+                        </button>
                       </div>
+                      <EffortPicker
+                        value={effortFor(state, c.id)}
+                        disabled={busy || ended}
+                        label="Your usual version · change any day"
+                        onChange={async (value) => {
+                          setBusy(true);
+                          setError("");
+                          try {
+                            setState(
+                              await api<State>("effort", {
+                                challenge: c.id,
+                                effort: value,
+                              }),
+                            );
+                            setToast(
+                              "Your version is saved. Previous completions stay exactly as they were.",
+                            );
+                          } catch (e) {
+                            setToast((e as Error).message);
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      />
+                      <p className="calendar-surprise-note">
+                        Find today’s date among the presents. Future workouts
+                        stay wrapped.
+                      </p>
                       <div className="advent-grid">
-                        {c.workouts.map((_, i) => {
-                          const day = c.start + i,
-                            date = dateFor(day),
+                        {adventDays(c, state.user.id).map((day) => {
+                          const date = dateFor(day),
                             entry = state.completions.find(
                               (x) => x.challenge_id === c.id && x.day === day,
                             ),
@@ -927,8 +1068,8 @@ export default function App() {
                           return (
                             <button
                               key={day}
-                              className={`door ${entry ? "completed" : ""} ${locked ? "locked" : ""} ${isToday ? "today" : ""} ${sleeping ? "sleeping" : ""}`}
-                              aria-label={`December ${day}: ${workout(c, day)}. ${entry ? (late ? "Caught up" : "Completed") : locked ? "Locked" : sleeping ? "Missed, available to catch up" : "Today"}`}
+                              className={`door palette-${day % 5} ${entry ? "completed" : ""} ${locked ? "locked" : ""} ${isToday ? "today" : ""} ${sleeping ? "sleeping" : ""}`}
+                              aria-label={`December ${day}: ${locked ? "A wrapped surprise" : scaledWorkout(c, day, entry?.effort_percent ?? effortFor(state, c.id))}. ${entry ? (late ? "Caught up" : "Completed") : locked ? "Locked" : sleeping ? "Missed, available to catch up" : "Today"}`}
                               onClick={() => openDoor(c, day)}
                             >
                               <span className="door-top">
@@ -1035,7 +1176,17 @@ export default function App() {
                             </div>
                             {available ? (
                               <>
-                                <h3>{workout(ch, day)}</h3>
+                                <h3>
+                                  {scaledWorkout(
+                                    ch,
+                                    day,
+                                    effortFor(state, ch.id),
+                                  )}
+                                </h3>
+                                <p className="version-summary">
+                                  {effortFor(state, ch.id)}% version · adjust
+                                  when you open the door
+                                </p>
                                 <button
                                   className={`button ${entry ? "outline" : "gold"} full`}
                                   onClick={() => openDoor(ch, day)}
@@ -1119,6 +1270,10 @@ export default function App() {
       )}
       <footer>
         <Brand />
+        <button className="text-button" onClick={() => openInvite()}>
+          <Share2 size={16} />
+          Invite a friend
+        </button>
         <p>No competition. No pressure. Just movement & fun.</p>
         <a
           href="https://www.instagram.com/theprojectgobi/"
@@ -1135,6 +1290,12 @@ export default function App() {
           </button>
         </span>
       </footer>
+      {inviteOpen && (
+        <InviteShare
+          challenge={inviteChallenge}
+          onClose={() => setInviteOpen(false)}
+        />
+      )}
       {privacyOpen && <PrivacyNotice onClose={() => setPrivacyOpen(false)} />}
       {shareCard && state && (
         <ShareMilestone
@@ -1394,44 +1555,66 @@ export default function App() {
                 const joined = state.enrollments.includes(ch.id),
                   checked = selected.includes(ch.id);
                 return (
-                  <button
-                    className={`select-card ${checked ? "selected" : ""}`}
-                    aria-pressed={checked}
-                    key={ch.id}
-                    disabled={joined}
-                    onClick={() =>
-                      setSelected(
-                        checked
-                          ? selected.filter((id) => id !== ch.id)
-                          : [...selected, ch.id],
-                      )
-                    }
-                  >
-                    <Art id={ch.id} />
-                    <div className="select-card-body">
-                      <span className="selection-check">
-                        {checked ? <Check size={17} /> : null}
-                      </span>
-                      <p className="card-date">
-                        DEC {ch.start}–{ch.end} · {ch.workouts.length} DAYS
-                      </p>
-                      <h3>{ch.name}</h3>
-                      <p>{ch.description}</p>
-                      <strong>
-                        {joined
-                          ? "You’re in!"
-                          : checked
-                            ? "On my Christmas list"
-                            : "Add to my Christmas list"}
-                      </strong>
-                    </div>
-                  </button>
+                  <div className="selection-option" key={ch.id}>
+                    <button
+                      className={`select-card ${checked ? "selected" : ""}`}
+                      aria-pressed={checked}
+                      key={ch.id}
+                      disabled={joined}
+                      onClick={() =>
+                        setSelected(
+                          checked
+                            ? selected.filter((id) => id !== ch.id)
+                            : [...selected, ch.id],
+                        )
+                      }
+                    >
+                      <Art id={ch.id} />
+                      <div className="select-card-body">
+                        <span className="selection-check">
+                          {checked ? <Check size={17} /> : null}
+                        </span>
+                        <p className="card-date">
+                          DEC {ch.start}–{ch.end} · {ch.workouts.length} DAYS
+                        </p>
+                        <h3>{ch.name}</h3>
+                        <p>{ch.description}</p>
+                        <strong>
+                          {joined
+                            ? "You’re in!"
+                            : checked
+                              ? "On my Christmas list"
+                              : "Add to my Christmas list"}
+                        </strong>
+                      </div>
+                    </button>
+                    {checked && (
+                      <EffortPicker
+                        value={
+                          joined
+                            ? effortFor(state, ch.id)
+                            : (draftEfforts[ch.id] ?? 100)
+                        }
+                        disabled={joined}
+                        onChange={(value) =>
+                          setDraftEfforts({ ...draftEfforts, [ch.id]: value })
+                        }
+                        label={
+                          joined
+                            ? "Change your usual version in your calendar"
+                            : "Your starting version"
+                        }
+                      />
+                    )}
+                  </div>
                 );
               })}
             </div>
             <p className="fine-print">
-              Dates follow Toronto time. Past workouts can be caught up until
-              December 25. Joined challenges stay on your calendar.
+              Everyone is welcome. Every version earns the same progress and
+              celebrations. Dates follow Toronto time. Past workouts can be
+              caught up until December 25. Joined challenges stay on your
+              calendar.
             </p>
             {error && (
               <p className="error" role="alert">
@@ -1476,18 +1659,19 @@ export default function App() {
                 DECEMBER {door.day} · DAY {door.day - door.c.start + 1}
               </p>
             </div>
-            <h2 id="workout-title">{workout(door.c, door.day)}</h2>
+            <h2 id="workout-title">
+              {dateFor(door.day) > today
+                ? "A little surprise for later."
+                : scaledWorkout(door.c, door.day, state ? doorEffort : 100)}
+            </h2>
             {!state ? (
               <>
                 <p>{door.c.description}</p>
-                <div className="plan-list">
-                  {door.c.workouts.map((w, i) => (
-                    <div key={i}>
-                      <span>Dec {i + door.c.start}</span>
-                      <strong>{w}</strong>
-                    </div>
-                  ))}
-                </div>
+                <p className="fine-print">
+                  One surprise workout each day. Choose your version, and join
+                  anytime during the challenge. Future doors stay wrapped until
+                  their date arrives.
+                </p>
                 <button
                   className="button gold full"
                   onClick={() => {
@@ -1503,7 +1687,7 @@ export default function App() {
                 {dateFor(door.day) > today ? (
                   <div className="empty">
                     <Lock />
-                    <h3>A little surprise for later.</h3>
+                    <h3>Still wrapped, just for you.</h3>
                     <p>
                       This door opens on December {door.day}, at midnight
                       Toronto time.
@@ -1516,12 +1700,28 @@ export default function App() {
                   </p>
                 ) : (
                   <form onSubmit={complete}>
+                    <EffortPicker
+                      value={doorEffort}
+                      disabled={
+                        busy ||
+                        state.completions.some(
+                          (x) =>
+                            x.challenge_id === door.c.id && x.day === door.day,
+                        )
+                      }
+                      onChange={setDoorEffort}
+                    />
+                    <p className="fine-print">
+                      Reps round up to whole reps; hold times round to the
+                      nearest second. Sets stay the same. Completing your
+                      version counts fully.
+                    </p>
                     <p>
                       {dateFor(door.day) < today
                         ? state.user.gentle
                           ? "A past door, still here for you. Late completion counts too."
                           : "This door’s been having a cosy lie-in. Ready for a comeback?"
-                        : "Your only competition is the temptation to stay under the blanket."}
+                        : "A little movement is worth celebrating. Choose your version for today."}
                     </p>
                     {door.c.id === "distance" && (
                       <label>
@@ -1530,20 +1730,22 @@ export default function App() {
                           name="km"
                           type="number"
                           step="0.01"
-                          min={door.c.distances![door.day - 1]}
+                          min={distanceTarget(door.c, door.day, doorEffort)}
                           max={500}
+                          key={`${door.c.id}-${door.day}-${doorEffort}`}
                           defaultValue={
                             state.completions.find(
                               (x) =>
                                 x.challenge_id === door.c.id &&
                                 x.day === door.day,
-                            )?.actual_km || door.c.distances![door.day - 1]
+                            )?.actual_km ??
+                            distanceTarget(door.c, door.day, doorEffort)
                           }
                           required
                         />
                         <small>
                           Run, walk, or move. Today’s target:{" "}
-                          {door.c.distances![door.day - 1]} km.
+                          {distanceTarget(door.c, door.day, doorEffort)} km.
                         </small>
                       </label>
                     )}

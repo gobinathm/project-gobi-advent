@@ -26,10 +26,10 @@ export default function PrivacyNotice({ onClose }: { onClose: () => void }) {
         </p>
         <h3>What the app stores</h3>
         <p>
-          Your nickname, preset avatar, selected challenges, workout
-          completions, optional kilometres, and preferences. We also store
-          protected login and recovery hashes, account timestamps, and session
-          records so you can return safely.
+          Your nickname, preset avatar, selected challenges and workout
+          versions, workout completions, optional kilometres, and preferences.
+          We also store protected login and recovery hashes, account timestamps,
+          and session records so you can return safely.
         </p>
         <h3>What other participants see</h3>
         <p>

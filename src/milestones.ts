@@ -163,10 +163,23 @@ export async function renderMilestoneCard(input: {
   );
   ctx.stroke();
   text(`${milestone}%`, cy + 30, story ? 142 : 108, gold);
-  text("MILESTONE UNLOCKED", cy + (story ? 90 : 75), 22, cream, "Arial", "400");
+  text(
+    "YOUR VERSION. YOUR MILESTONE.",
+    cy + (story ? 90 : 75),
+    22,
+    cream,
+    "Arial",
+    "400",
+  );
   const titleY = story ? 960 : 650;
   fit(milestoneMessage[milestone].title, titleY, story ? 62 : 52);
-  fit(challenge.name, titleY + (story ? 90 : 67), story ? 43 : 35, 900, gold);
+  fit(
+    challenge.id === "distance" ? "Christmas kilometres" : challenge.name,
+    titleY + (story ? 90 : 67),
+    story ? 43 : 35,
+    900,
+    gold,
+  );
   text(
     milestoneMessage[milestone].subtitle,
     titleY + (story ? 145 : 113),

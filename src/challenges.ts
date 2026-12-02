@@ -117,6 +117,7 @@ export type Completion = {
   day: number;
   completed_date: string;
   actual_km: number | null;
+  effort_percent?: EffortPercent;
 };
 export type Profile = {
   id: string;
@@ -128,6 +129,7 @@ export type Profile = {
 export type State = {
   user: Profile;
   enrollments: ChallengeId[];
+  efforts?: Partial<Record<ChallengeId, EffortPercent>>;
   completions: Completion[];
   today: string;
 };
@@ -162,4 +164,49 @@ export function startOptions(
     catchUpDay:
       days.find((day) => dateFor(day) < today && unfinished(day)) ?? null,
   };
+}
+
+export const EFFORT_LEVELS = [25, 50, 75, 100] as const;
+export type EffortPercent = (typeof EFFORT_LEVELS)[number];
+export function effortFor(state: State | null, id: ChallengeId): EffortPercent {
+  return state?.efforts?.[id] ?? 100;
+}
+export function distanceTarget(
+  c: Challenge,
+  day: number,
+  effort: EffortPercent = 100,
+) {
+  return ((c.distances?.[day - c.start] ?? 0) * effort) / 100;
+}
+/** Keep sets unchanged, scale hold durations in seconds and round repetitions up. */
+export function scaledWorkout(
+  c: Challenge,
+  day: number,
+  effort: EffortPercent = 100,
+): string {
+  const original = workout(c, day);
+  if (effort === 100) return original;
+  if (c.id === "distance") return `${distanceTarget(c, day, effort)} KM`;
+  return original.replace(
+    /(\d+)(-sec|-min)?(\s*×)?/g,
+    (match, n, unit, sets) => {
+      if (sets) return match;
+      if (unit)
+        return `${Math.max(1, Math.round((Number(n) * (unit === "-min" ? 60 : 1) * effort) / 100))}-sec`;
+      return String(Math.max(1, Math.ceil((Number(n) * effort) / 100)));
+    },
+  );
+}
+/** A stable shuffle: refreshing or completing a door never moves the presents. */
+export function adventDays(c: Challenge, seed: string): number[] {
+  const days = c.workouts.map((_, i) => c.start + i);
+  let value = 2166136261;
+  for (const char of `${SEASON}:${c.id}:${seed}`)
+    value = Math.imul(value ^ char.charCodeAt(0), 16777619) >>> 0;
+  for (let i = days.length - 1; i > 0; i--) {
+    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+    const j = value % (i + 1);
+    [days[i], days[j]] = [days[j], days[i]];
+  }
+  return days;
 }

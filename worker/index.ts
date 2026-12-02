@@ -1,5 +1,8 @@
 import {
   avatarOptions,
+  EFFORT_LEVELS,
+  distanceTarget,
+  type EffortPercent,
   canComplete,
   challenges,
   torontoDate,
@@ -99,11 +102,13 @@ async function current(env: Env, req: Request) {
 }
 async function state(env: Env, user: Record<string, unknown>) {
   const [e, c] = await Promise.all([
-    env.DB.prepare("SELECT challenge_id FROM enrollments WHERE user_id=?")
+    env.DB.prepare(
+      "SELECT challenge_id,effort_percent FROM enrollments WHERE user_id=?",
+    )
       .bind(user.id)
       .all(),
     env.DB.prepare(
-      "SELECT challenge_id,day,completed_date,actual_km FROM completions WHERE user_id=?",
+      "SELECT challenge_id,day,completed_date,actual_km,effort_percent FROM completions WHERE user_id=?",
     )
       .bind(user.id)
       .all(),
@@ -111,6 +116,9 @@ async function state(env: Env, user: Record<string, unknown>) {
   return {
     user,
     enrollments: e.results.map((x) => x.challenge_id),
+    efforts: Object.fromEntries(
+      e.results.map((x) => [x.challenge_id, x.effort_percent]),
+    ),
     completions: c.results,
     today: torontoDate(),
   };
@@ -294,13 +302,48 @@ async function api(req: Request, env: Env) {
       ids.every((id) => challenges.some((c) => c.id === id)),
       "Unknown challenge.",
     );
+    const efforts = (body.efforts ?? {}) as Record<string, unknown>;
+    assert(
+      typeof efforts === "object" &&
+        efforts !== null &&
+        !Array.isArray(efforts),
+      "Invalid workout versions.",
+    );
+    assert(
+      ids.every(
+        (id) =>
+          efforts[String(id)] === undefined ||
+          EFFORT_LEVELS.includes(efforts[String(id)] as EffortPercent),
+      ),
+      "Choose 25%, 50%, 75%, or 100%.",
+    );
     await env.DB.batch(
       ids.map((id) =>
         env.DB.prepare(
-          "INSERT OR IGNORE INTO enrollments(user_id,challenge_id) VALUES(?,?)",
-        ).bind(user.id, id),
+          "INSERT OR IGNORE INTO enrollments(user_id,challenge_id,effort_percent) VALUES(?,?,?)",
+        ).bind(user.id, id, efforts[String(id)] ?? 100),
       ),
     );
+    return json(await state(env, user));
+  }
+  if (path === "/api/effort" && method === "POST") {
+    assert(today <= "2026-12-25", "The season is closed.");
+    assert(
+      challenges.some((c) => c.id === body.challenge) &&
+        EFFORT_LEVELS.includes(body.effort as EffortPercent),
+      "Choose a valid challenge and version.",
+    );
+    const joined = await env.DB.prepare(
+      "SELECT effort_percent FROM enrollments WHERE user_id=? AND challenge_id=?",
+    )
+      .bind(user.id, body.challenge)
+      .first();
+    assert(joined, "Join this challenge first.", 403);
+    await env.DB.prepare(
+      "UPDATE enrollments SET effort_percent=? WHERE user_id=? AND challenge_id=?",
+    )
+      .bind(body.effort, user.id, body.challenge)
+      .run();
     return json(await state(env, user));
   }
   if (path === "/api/profile" && method === "POST") {
@@ -328,26 +371,28 @@ async function api(req: Request, env: Env) {
       "That door is locked or the season has finished.",
     );
     const enrolled = await env.DB.prepare(
-      "SELECT 1 FROM enrollments WHERE user_id=? AND challenge_id=?",
+      "SELECT effort_percent FROM enrollments WHERE user_id=? AND challenge_id=?",
     )
       .bind(user.id, c.id)
       .first();
     assert(enrolled, "Join this challenge first.", 403);
     assert(typeof body.complete === "boolean", "Completion status required.");
     if (body.complete) {
+      const effort = (body.effort ?? enrolled.effort_percent) as EffortPercent;
+      assert(EFFORT_LEVELS.includes(effort), "Choose 25%, 50%, 75%, or 100%.");
+      const target = distanceTarget(c, day, effort);
       let km: number | null = null;
       if (c.id === "distance") {
-        km =
-          body.actualKm == null ? c.distances![day - 1] : Number(body.actualKm);
+        km = body.actualKm == null ? target : Number(body.actualKm);
         assert(
-          Number.isFinite(km) && km >= c.distances![day - 1] && km <= 500,
+          Number.isFinite(km) && km >= target && km <= 500,
           "Distance must meet today’s target (maximum 500 km).",
         );
       }
       await env.DB.prepare(
-        "INSERT OR IGNORE INTO completions(user_id,challenge_id,day,completed_date,actual_km) VALUES(?,?,?,?,?)",
+        "INSERT OR IGNORE INTO completions(user_id,challenge_id,day,completed_date,actual_km,effort_percent) VALUES(?,?,?,?,?,?)",
       )
-        .bind(user.id, c.id, day, today, km)
+        .bind(user.id, c.id, day, today, km, effort)
         .run();
     } else
       await env.DB.prepare(
@@ -384,7 +429,45 @@ export default {
     try {
       if (new URL(req.url).pathname.startsWith("/api/"))
         return await api(req, env);
-      const res = await env.ASSETS.fetch(req);
+      const pathname = new URL(req.url).pathname;
+      const challengePage = challenges.find(
+        (c) => pathname === `/challenges/${c.id}`,
+      );
+      let res = await env.ASSETS.fetch(
+        challengePage ? new Request(new URL("/", req.url), req) : req,
+      );
+      if (challengePage) {
+        const title = `${challengePage.name} · Project Gobi Advent`;
+        const description = `Join anytime during December ${challengePage.start}–${challengePage.end}. Choose 25%, 50%, 75% or 100% of the workout. Everyone is welcome—no competition, just community.`;
+        const canonical = `https://advent.gobinath.com/challenges/${challengePage.id}`;
+        res = new HTMLRewriter()
+          .on("title", {
+            element(el) {
+              el.setInnerContent(title);
+            },
+          })
+          .on('meta[name="description"],meta[property="og:description"]', {
+            element(el) {
+              el.setAttribute("content", description);
+            },
+          })
+          .on('meta[property="og:title"]', {
+            element(el) {
+              el.setAttribute("content", title);
+            },
+          })
+          .on('meta[property="og:url"]', {
+            element(el) {
+              el.setAttribute("content", canonical);
+            },
+          })
+          .on('link[rel="canonical"]', {
+            element(el) {
+              el.setAttribute("href", canonical);
+            },
+          })
+          .transform(res);
+      }
       const headers = new Headers(res.headers);
       headers.set("X-Content-Type-Options", "nosniff");
       headers.set("Referrer-Policy", "same-origin");

@@ -2534,3 +2534,263 @@ footer > a {
     margin-top: 20px;
   }
 }
+/* A community calendar: mixed presents, equal celebrations for every version. */
+.door.palette-0 {
+  --door-bg: #7c3536;
+  --door-ink: #fff0df;
+  --door-muted: #f0c6b4;
+}
+.door.palette-1 {
+  --door-bg: #264c3b;
+  --door-ink: #fff1cf;
+  --door-muted: #c2d3b8;
+}
+.door.palette-2 {
+  --door-bg: #dbc18c;
+  --door-ink: #243b2d;
+  --door-muted: #37533d;
+}
+.door.palette-3 {
+  --door-bg: #34465c;
+  --door-ink: #f8ead2;
+  --door-muted: #c2d2dc;
+}
+.door.palette-4 {
+  --door-bg: #eee2bf;
+  --door-ink: #3c4936;
+  --door-muted: #59654e;
+}
+.door[class*="palette-"]:not(.today) {
+  background: linear-gradient(145deg, #ffffff08, transparent), var(--door-bg);
+  color: var(--door-ink);
+  border-color: #ffffff26;
+}
+.door[class*="palette-"]:not(.today) .door-top,
+.door[class*="palette-"]:not(.today) .door-bottom {
+  color: var(--door-muted);
+}
+.door[class*="palette-"]:not(.today) > strong {
+  color: var(--door-ink);
+}
+.door[class*="palette-"].completed {
+  border-style: solid;
+  box-shadow: inset 0 0 0 2px #edca8580;
+}
+.door[class*="palette-"].locked > strong {
+  opacity: 0.85;
+}
+.door.today {
+  box-shadow:
+    0 0 0 2px #edca85,
+    0 0 20px #edca8525;
+}
+.calendar-surprise-note {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin: 16px 0;
+}
+.effort-picker {
+  border: 0;
+  padding: 0;
+  margin: 16px 0;
+  min-width: 0;
+}
+.effort-picker legend {
+  font-size: 0.875rem;
+  color: #eadbb8;
+  line-height: 1.6;
+  margin-bottom: 10px;
+}
+.effort-picker > div {
+  display: flex;
+  gap: 8px;
+}
+.effort-picker button {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  min-height: 44px;
+  padding: 8px 10px;
+  flex: 1;
+  font-size: 0.875rem;
+}
+.effort-picker button.selected {
+  border-color: var(--gold);
+  background: #edca8520;
+  color: var(--gold);
+}
+.effort-picker p {
+  font-size: 0.75rem !important;
+  color: var(--muted);
+  margin-top: 10px !important;
+  line-height: 1.7;
+}
+.effort-picker:disabled {
+  opacity: 0.7;
+}
+.selection-option {
+  min-width: 0;
+}
+.selection-option > .select-card {
+  width: 100%;
+  height: auto;
+  min-height: 355px;
+}
+.selection-option .effort-picker {
+  padding: 12px 5px;
+}
+.version-summary {
+  font-size: 0.875rem !important;
+  color: var(--gold) !important;
+  margin: 12px 0 !important;
+}
+.welcome-anytime {
+  border-left: 2px solid var(--gold);
+  padding-left: 15px;
+  margin-top: 24px;
+}
+.welcome-anytime strong {
+  font-size: 0.95rem;
+  color: #f2dcaf;
+  line-height: 1.7;
+}
+.welcome-anytime p {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin-top: 7px;
+}
+.challenge-card-links {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 8px;
+}
+.challenge-card-links .text-button {
+  margin-top: 0;
+}
+.invite-modal > label {
+  margin: 20px 0;
+}
+.invite-modal > .button {
+  margin-top: 13px;
+}
+.invite-modal > .fine-print {
+  margin-top: 18px;
+}
+.social-links {
+  display: flex;
+  justify-content: center;
+  gap: 25px;
+  flex-wrap: wrap;
+  margin: 24px 0;
+}
+.social-links a {
+  color: var(--gold);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  padding: 8px 0;
+}
+.challenge-page {
+  max-width: 1264px;
+  margin: auto;
+  padding: 35px 0 55px;
+}
+.challenge-landing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  gap: 55px;
+  align-items: center;
+  margin: 25px 0 50px;
+}
+.challenge-landing h1 {
+  font-size: 3.7rem;
+  margin: 18px 0;
+}
+.challenge-landing h2 {
+  font-size: 1.8rem;
+  margin: 28px 0 14px;
+}
+.challenge-landing p {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.challenge-intro {
+  font-size: 1.15rem !important;
+}
+.challenge-facts {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+.challenge-facts span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  font-size: 0.875rem;
+}
+.challenge-page-art {
+  height: 540px;
+  border-radius: 120px 120px 12px 12px;
+}
+.challenge-page-art img {
+  object-position: 50% 65%;
+}
+.challenge-how {
+  text-align: center;
+  border-top: 1px solid var(--line);
+  padding: 40px 20px;
+}
+.challenge-how > svg {
+  color: var(--gold);
+}
+.challenge-how h2 {
+  margin: 20px 0;
+}
+.challenge-how p {
+  max-width: 700px;
+  margin: auto;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+@media (max-width: 1350px) {
+  .challenge-page {
+    padding: 30px;
+  }
+}
+@media (max-width: 650px) {
+  .challenge-page {
+    padding: 25px 22px;
+  }
+  .challenge-landing {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+  .challenge-landing h1 {
+    font-size: 2.8rem;
+  }
+  .challenge-page-art {
+    height: 290px;
+    order: -1;
+    border-radius: 75px 75px 12px 12px;
+  }
+  .challenge-landing .hero-actions {
+    gap: 12px;
+    align-items: stretch;
+  }
+  .challenge-landing .hero-actions .button {
+    font-size: 0.875rem;
+  }
+  .selection-option > .select-card {
+    min-height: 0;
+  }
+  .effort-picker button {
+    padding: 9px 6px;
+  }
+  .challenge-landing .effort-picker {
+    margin: 25px 0;
+  }
+}
